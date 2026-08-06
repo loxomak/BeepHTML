@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BeepHTML — construa sites com nodes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0b0f14;
+    --panel:#121821;
+    --panel2:#182130;
+    --line:#233042;
+    --trace:#37f2c0;
+    --trace-dim:#1c6e5c;
+    --copper:#ffb454;
+    --violet:#a78bfa;
+    --ink:#e8eef2;
+    --ink-dim:#8592a1;
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--void);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    overflow:hidden;
+  }
+  ::selection{background:var(--trace);color:#04140f;}
+  button{font-family:inherit;}
+  input,textarea,select{
+    font-family:'Inter',sans-serif;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    border-radius:6px;
+    padding:7px 9px;
+    font-size:13px;
+    width:100%;
+  }
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--trace);outline-offset:1px;}
+  label.field{display:block;margin-bottom:12px;}
+  label.field span{display:block;font-size:11px;color:var(--ink-dim);margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em;font-family:'JetBrains Mono',monospace;}
+
+  #app{height:100%;display:flex;flex-direction:column;}
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    display:flex;align-items:center;gap:16px;
+    padding:10px 16px;
+    background:var(--panel);
+    border-bottom:1px solid var(--line);
+    flex-shrink:0;
+  }
+  .logo{display:flex;align-items:center;gap:9px;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;letter-spacing:.01em;white-space:nowrap;}
+  .logo .dot{width:9px;height:9px;border-radius:50%;background:var(--trace);box-shadow:0 0 10px var(--trace);flex-shrink:0;
+    animation:blink 2.2s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.35;}}
+  @media (prefers-reduced-motion:reduce){.logo .dot{animation:none;}}
+  .logo small{color:var(--ink-dim);font-family:'JetBrains Mono',monospace;font-weight:400;font-size:10px;letter-spacing:.08em;}
+
+  .modeswitch{
+    display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;flex-wrap:wrap;
+  }
+  .modeswitch button{
+    border:none;background:transparent;color:var(--ink-dim);padding:7px 14px;border-radius:999px;cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .modeswitch button.active{background:var(--trace);color:#04140f;font-weight:600;}
+
+  .topbar .spacer{flex:1;}
+  .topbar-actions{display:flex;gap:8px;}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:8px 13px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500;
+    transition:border-color .15s, transform .05s;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--trace);}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:var(--trace);color:#04140f;border-color:var(--trace);font-weight:600;}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn.ghost{background:transparent;}
+  .btn.small{padding:6px 10px;font-size:12px;}
+
+  /* ---------- workspace ---------- */
+  .workspace{flex:1;display:grid;grid-template-columns:1fr 280px 340px;min-height:0;}
+  .pane{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);}
+  .pane:last-child{border-right:none;}
+  .pane-title{
+    padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-dim);
+    text-transform:uppercase;letter-spacing:.09em;border-bottom:1px solid var(--line);background:var(--panel);flex-shrink:0;
+  }
+
+  /* ----- editor pane (palette + canvas / code) ----- */
+  .pane-editor{background:radial-gradient(circle at 1px 1px, #1a2330 1.4px, transparent 1.4px) 0 0/22px 22px, var(--void);}
+  .palette{
+    display:flex;gap:8px;padding:10px 12px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0;
+  }
+  .chip{
+    flex-shrink:0;display:flex;align-items:center;gap:7px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:8px 12px;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--ink);
+    transition:border-color .15s,transform .05s;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  }
+  .chip:hover{border-color:var(--trace);}
+  .chip:active{transform:scale(.96);}
+  .chip .ic{
+    width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;flex-shrink:0;
+  }
+  .canvas-wrap{flex:1;overflow:auto;position:relative;}
+  .canvas{position:relative;width:1600px;height:1400px;}
+  #wires{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+  .wire{fill:none;stroke:var(--trace-dim);stroke-width:2;}
+  .wire.temp{stroke:var(--trace);stroke-dasharray:5 4;}
+
+  .node-card{
+    position:absolute;width:180px;
+    background:var(--panel);border:1.5px solid var(--line);border-radius:9px;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+    cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+  }
+  .node-card:active{cursor:grabbing;}
+  .node-card.selected{border-color:var(--trace);box-shadow:0 0 0 2px rgba(55,242,192,.25),0 4px 14px rgba(0,0,0,.4);}
+  .node-card .stripe{height:4px;border-radius:9px 9px 0 0;}
+  .node-card .body{padding:9px 10px 11px;}
+  .node-card .head{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+  .node-card .head .ic{width:18px;height:18px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;flex-shrink:0;}
+  .node-card .head .name{font-size:12px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .node-card .head .del{background:none;border:none;color:var(--ink-dim);cursor:pointer;font-size:15px;line-height:1;
+    min-width:28px;min-height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;
+    touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;flex-shrink:0;margin:-4px -4px -4px 0;}
+  .node-card .head .del:hover,.node-card .head .del:active{color:var(--danger);background:rgba(255,107,107,.12);}
+  .node-card .preview-text{font-size:11px;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',monospace;}
+
+  .plug{
+    position:absolute;top:-11px;left:50%;transform:translateX(-50%);
+    width:22px;height:22px;border-radius:50%;background:var(--void);border:2px solid var(--trace);cursor:crosshair;
+    touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .plug::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--trace);}
+  .plug:hover{background:var(--trace);}
+  .socket{
+    position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
+    width:24px;height:24px;border-radius:50%;background:var(--trace-dim);border:2px solid var(--trace);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .socket.hot{background:var(--trace);box-shadow:0 0 12px var(--trace);}
+
+  .root-node{
+    position:absolute;top:30px;left:710px;
+    width:180px;background:var(--panel2);border:1.5px dashed var(--trace);border-radius:9px;
+    padding:10px;text-align:center;
+  }
+  .root-node .name{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:12px;color:var(--trace);}
+  .root-node .name small{display:block;color:var(--ink-dim);font-weight:400;margin-top:2px;font-size:10px;}
+
+  /* ----- code pane ----- */
+  .code-wrap{flex:1;display:flex;flex-direction:column;min-height:0;}
+  #codeArea{
+    flex:1;border:none;border-radius:0;resize:none;font-family:'JetBrains Mono',monospace;font-size:12.5px;
+    line-height:1.55;padding:16px;background:#0d1319;color:#c8e6db;
+  }
+  .code-actions{display:flex;gap:8px;padding:10px 12px;background:var(--panel);border-top:1px solid var(--line);}
+
+  /* ----- inspector pane ----- */
+  .pane-props{background:var(--panel);}
+  #inspector{flex:1;overflow-y:auto;padding:16px;}
+  #inspector .empty{color:var(--ink-dim);font-size:13px;line-height:1.6;}
+  #inspector .kicker{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--trace);margin-bottom:12px;text-transform:uppercase;letter-spacing:.08em;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .checkrow{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+  .checkrow input{width:auto;}
+  .table-grid{display:grid;gap:5px;margin-bottom:10px;}
+  .table-grid input{font-size:11.5px;padding:5px 6px;}
+
+  /* ----- preview pane ----- */
+  .pane-preview{background:var(--panel);}
+  .preview-toolbar{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel);}
+  .preview-toolbar button{
+    flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink-dim);
+    padding:7px 6px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:500;
+  }
+  .preview-toolbar button.active{border-color:var(--copper);color:var(--copper);}
+  .preview-frame-wrap{flex:1;overflow:auto;background:#0d1319;display:flex;justify-content:center;padding:14px;}
+  #previewFrame{
+    background:#fff;border:none;height:100%;min-height:600px;transition:width .18s ease;
+    border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.4);
+  }
+
+  /* ---------- mobile ---------- */
+  .tabbar-mobile{display:none;}
+  @media (max-width:960px){
+    .workspace{display:block;position:relative;height:100%;}
+    .pane{position:absolute;inset:0;top:0;border-right:none;display:none;}
+    .pane.mobile-active{display:flex;}
+    .tabbar-mobile{
+      display:flex;flex-shrink:0;background:var(--panel);border-top:1px solid var(--line);
+      order:2;
+    }
+    #app{flex-direction:column;}
+    .workspace{flex:1;order:1;min-height:0;}
+    .tabbar-mobile button{
+      flex:1;background:none;border:none;color:var(--ink-dim);padding:11px 4px;font-size:11px;
+      font-family:'JetBrains Mono',monospace;cursor:pointer;
+    }
+    .tabbar-mobile button.active{color:var(--trace);}
+    .logo small{display:none;}
+    .topbar{padding:8px 10px;gap:8px;flex-wrap:wrap;}
+    .btn span.label{display:none;}
+    .modeswitch button{padding:6px 10px;font-size:10.5px;}
+  }
+  @media (max-width:960px) and (min-width:0){
+    .workspace .pane-editor,.workspace .pane-props,.workspace .pane-preview{position:absolute;top:0;bottom:0;left:0;right:0;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="logo"><span class="dot"></span>BeepHTML<small>editor de nodes</small></div>
+    <div class="modeswitch">
+      <button id="modeBeepBtn" class="active">◈ BeepHTML</button>
+      <button id="modeHtmlBtn">&lt;/&gt; HTML puro</button>
+      <button id="modeCssBtn">🎨 CSS</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="topbar-actions">
+      <button class="btn ghost small" id="copyBtn"><span class="label">Copiar</span> 📋</button>
+      <button class="btn primary small" id="downloadBtn"><span class="label">Baixar</span> ⬇</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <section class="pane pane-editor mobile-active" data-pane="editor">
+      <div class="palette" id="palette"></div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="canvas" id="canvas">
+          <svg id="wires"></svg>
+        </div>
+      </div>
+      <div class="code-wrap" id="codeWrap" style="display:none;">
+        <textarea id="codeArea" spellcheck="false"></textarea>
+        <div class="code-actions">
+          <button class="btn primary small" id="applyCodeBtn">Aplicar no editor visual</button>
+          <button class="btn ghost small" id="reloadCodeBtn">Recarregar do editor visual</button>
+        </div>
+      </div>
+      <div class="code-wrap" id="cssWrap" style="display:none;">
+        <textarea id="cssArea" spellcheck="false" placeholder="/* Estilize as classes que você deu aos blocos (campo &quot;Classe CSS&quot;). Ex: */
+.destaque {
+  color: #ff6b6b;
+  font-weight: 700;
+}"></textarea>
+        <div class="code-actions">
+          <span style="color:var(--ink-dim);font-size:11.5px;align-self:center;">Aplicado direto no site — dá pra usar em qualquer classe que você definir nos blocos.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane pane-props" data-pane="props">
+      <div class="pane-title">Propriedades</div>
+      <div id="inspector"><p class="empty">Selecione um node no canvas (ou crie um novo pela barra de blocos) para editar suas propriedades aqui.</p></div>
+    </section>
+
+    <section class="pane pane-preview" data-pane="preview">
+      <div class="preview-toolbar">
+        <button data-w="375" id="pvPhone">📱 Celular</button>
+        <button data-w="768" id="pvTablet">📟 Tablet</button>
+        <button data-w="100%" id="pvDesktop" class="active">🖥️ Desktop</button>
+      </div>
+      <div class="preview-frame-wrap">
+        <iframe id="previewFrame" title="Pré-visualização"></iframe>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar-mobile">
+    <button data-tab="editor" class="active">🧩 Editor</button>
+    <button data-tab="props">⚙️ Propriedades</button>
+    <button data-tab="preview">👁 Preview</button>
+  </nav>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ===================== dados dos tipos de node ===================== */
+  const CATS = {
+    estrutura:{color:'var(--trace)'},
+    texto:{color:'var(--trace-dim)'},
+    midia:{color:'var(--copper)'},
+    controle:{color:'var(--violet)'},
+    dados:{color:'var(--violet)'},
+    avancado:{color:'var(--copper)'}
+  };
+  const NODE_TYPES = {
+    container:{label:'Contêiner',icon:'▭',cat:'estrutura',parentCapable:true},
+    heading:  {label:'Título',icon:'H',cat:'texto'},
+    text:     {label:'Parágrafo',icon:'¶',cat:'texto'},
+    image:    {label:'Imagem',icon:'▨',cat:'midia'},
+    link:     {label:'Link',icon:'⛓',cat:'texto'},
+    button:   {label:'Botão',icon:'⏻',cat:'controle'},
+    list:     {label:'Lista',icon:'≡',cat:'texto'},
+    table:    {label:'Tabela',icon:'⊞',cat:'dados'},
+    input:    {label:'Campo',icon:'⌨',cat:'controle'},
+    divider:  {label:'Divisor',icon:'—',cat:'estrutura'},
+    custom:   {label:'HTML custom',icon:'&lt;/&gt;',cat:'avancado'}
+  };
+
+  function defaultProps(type){
+    switch(type){
+      case 'container': return {className:''};
+      case 'heading':   return {level:'h2', text:'Novo título'};
+      case 'text':      return {text:'Escreva seu texto aqui.'};
+      case 'image':     return {src:'https://placehold.co/500x260', alt:'Imagem', width:''};
+      case 'link':      return {href:'#', text:'Saiba mais', newTab:false};
+      case 'button':    return {text:'Clique aqui', className:''};
+      case 'list':      return {ordered:false, items:['Primeiro item','Segundo item']};
+      case 'table':     return {rows:2, cols:2, header:true, cells:[['Coluna A','Coluna B'],['Valor 1','Valor 2']]};
+      case 'input':     return {inputType:'text', label:'Nome', placeholder:'Digite aqui'};
+      case 'divider':   return {};
+      case 'custom':    return {html:'<!-- seu HTML aqui -->'};
+      default: return {};
+    }
+  }
+
+  /* ===================== estado ===================== */
+  let idCounter = 1;
+  const newId = ()=> 'n'+(idCounter++);
+
+  const state = {
+    nodes: { root:{id:'root', type:'root', parent:null, x:0, y:0, props:{}} },
+    selected: null,
+    mode: 'beep',
+    customCSS: ''
+  };
+
+  function children(parentId){
+    return Object.values(state.nodes).filter(n=>n.parent===parentId).sort((a,b)=>a.y-b.y);
+  }
+  function isDescendant(ancestorId, nodeId){
+    let cur = state.nodes[nodeId];
+    while(cur && cur.parent){
+      if(cur.parent === ancestorId) return true;
+      cur = state.nodes[cur.parent];
+    }
+    return false;
+  }
+  function deleteNodeCascade(id){
+    children(id).forEach(c=>deleteNodeCascade(c.id));
+    delete state.nodes[id];
+    if(state.selected === id) state.selected = null;
+  }
+  function escapeHTML(str){
+    return String(str==null?'':str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ===================== geração de HTML ===================== */
+  function genNode(node, indent){
+    const pad = '  '.repeat(indent);
+    const kidsArr = children(node.id).map(c=>genNode(c, indent+1)).filter(Boolean);
+    const kids = kidsArr.join('\n');
+    switch(node.type){
+      case 'root': return kids;
+      case 'container': {
+        const cls = node.props.className ? ` class="${escapeHTML(node.props.className)}"` : '';
+        return `${pad}<div${cls}>\n${kids}\n${pad}</div>`;
+      }
+      case 'heading':
+        return `${pad}<${node.props.level}>${escapeHTML(node.props.text)}</${node.props.level}>`;
+      case 'text':
+        return `${pad}<p>${escapeHTML(node.props.text)}</p>`;
+      case 'image': {
+        const w = node.props.width ? ` width="${escapeHTML(node.props.width)}"` : '';
+        return `${pad}<img src="${escapeHTML(node.props.src)}" alt="${escapeHTML(node.props.alt)}"${w}>`;
+      }
+      case 'link': {
+        const t = node.props.newTab ? ' target="_blank" rel="noopener"' : '';
+        return `${pad}<a href="${escapeHTML(node.props.href)}"${t}>${escapeHTML(node.props.text)}</a>`;
+      }
+      case 'button': {
+        const cls = node.props.className ? escapeHTML(node.props.className) : 'bh-btn';
+        return `${pad}<button class="${cls}">${escapeHTML(node.props.text)}</button>`;
+      }
+      case 'list': {
+        const tag = node.props.ordered ? 'ol' : 'ul';
+        const items = (node.props.items||[]).map(i=>`${pad}  <li>${escapeHTML(i)}</li>`).join('\n');
+        return `${pad}<${tag}>\n${items}\n${pad}</${tag}>`;
+      }
+      case 'table': {
+        let rows = '';
+        for(let r=0;r<node.props.rows;r++){
+          const isHeader = node.props.header && r===0;
+          const cellTag = isHeader ? 'th' : 'td';
+          const rowCells = (node.props.cells[r]||[]);
+          const cellsHTML = rowCells.map(c=>`${pad}    <${cellTag}>${escapeHTML(c||'')}</${cellTag}>`).join('\n');
+          rows += `${pad}  <tr>\n${cellsHTML}\n${pad}  </tr>\n`;
+        }
+        return `${pad}<table>\n${rows}${pad}</table>`;
+      }
+      case 'input': {
+        const label = node.props.label ? `${pad}<label>${escapeHTML(node.props.label)}</label>\n` : '';
+        return `${label}${pad}<input type="${escapeHTML(node.props.inputType)}" placeholder="${escapeHTML(node.props.placeholder)}">`;
+      }
+      case 'divider':
+        return `${pad}<hr>`;
+      case 'custom':
+        return String(node.props.html||'').split('\n').map(l=>pad+l).join('\n');
+      default: return '';
+    }
+  }
+
+  function fullDocument(){
+    const body = genNode(state.nodes.root, 1);
+    const customBlock = state.customCSS && state.customCSS.trim()
+      ? `\n/* ---- CSS customizado ---- */\n${state.customCSS}\n`
+      : '';
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu site BeepHTML</title>
+<style>
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;font-family:Arial,Helvetica,sans-serif;line-height:1.6;color:#1a1a1a;background:#fff;
+    font-size:clamp(15px, 0.85vw + 12px, 18px);
+  }
+  .bh-wrap{
+    width:min(960px, 92%);
+    margin:0 auto;
+    padding:clamp(16px, 4vw, 32px) 0;
+  }
+  h1{font-size:clamp(1.6rem, 1.1rem + 2.2vw, 2.6rem);margin:0 0 .5em;line-height:1.2;}
+  h2{font-size:clamp(1.3rem, 1rem + 1.4vw, 1.9rem);margin:0 0 .5em;line-height:1.25;}
+  h3{font-size:clamp(1.1rem, .95rem + .8vw, 1.4rem);margin:0 0 .5em;line-height:1.3;}
+  h4{font-size:clamp(1rem, .9rem + .4vw, 1.15rem);margin:0 0 .5em;}
+  p{margin:0 0 1em;}
+  img{max-width:100%;height:auto;display:block;border-radius:4px;}
+  table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;}
+  th,td{border:1px solid #ccc;padding:clamp(6px,1vw,12px) clamp(8px,1.4vw,16px);text-align:left;}
+  .bh-btn{
+    padding:clamp(9px,1.2vw,12px) clamp(16px,2.4vw,22px);border:none;border-radius:6px;
+    background:#222;color:#fff;font-size:clamp(14px,1vw,16px);cursor:pointer;
+  }
+  a{color:#0d6efd;word-break:break-word;}
+  hr{border:none;border-top:1px solid #ddd;margin:1.4em 0;}
+  ul,ol{padding-left:1.3em;}
+  input{padding:clamp(8px,1vw,10px);border:1px solid #ccc;border-radius:5px;font-size:clamp(13px,1vw,15px);width:100%;max-width:360px;display:block;}
+  label{display:block;margin-bottom:6px;font-size:.9em;color:#333;}
+${customBlock}</style>
+</head>
+<body>
+<div class="bh-wrap">
+${body}
+</div>
+</body>
+</html>`;
+  }
+
+  /* ===================== parse HTML -> nodes (modo HTML puro) ===================== */
+  function domToNodes(el, parentId, depthCounter){
+    Array.from(el.childNodes).forEach(child=>{
+      if(child.nodeType === 3){ // texto solto vira parágrafo, se não for só espaço em branco
+        if(child.textContent.trim()){
+          const id = newId();
+          state.nodes[id] = {id,type:'text',parent:parentId, x: 40+ (depthCounter.d%6)*200, y: 60+depthCounter.d*90, props:{text:child.textContent.trim()}};
+          depthCounter.d++;
+        }
+        return;
+      }
+      if(child.nodeType !== 1) return;
+      const tag = child.tagName.toLowerCase();
+      const id = newId();
+      const x = 40 + (depthCounter.d%6)*200;
+      const y = 60 + depthCounter.d*90;
+      depthCounter.d++;
+      if(tag === 'div' || tag === 'section' || tag === 'main' || tag === 'article' || tag === 'header' || tag === 'footer'){
+        state.nodes[id] = {id,type:'container',parent:parentId,x,y,props:{className:child.className||''}};
+        domToNodes(child, id, depthCounter);
+      } else if(/^h[1-6]$/.test(tag)){
+        state.nodes[id] = {id,type:'heading',parent:parentId,x,y,props:{level:tag,text:child.textContent}};
+      } else if(tag === 'p'){
+        state.nodes[id] = {id,type:'text',parent:parentId,x,y,props:{text:child.textContent}};
+      } else if(tag === 'img'){
+        state.nodes[id] = {id,type:'image',parent:parentId,x,y,props:{src:child.getAttribute('src')||'',alt:child.getAttribute('alt')||'',width:child.getAttribute('width')||''}};
+      } else if(tag === 'a'){
+        state.nodes[id] = {id,type:'link',parent:parentId,x,y,props:{href:child.getAttribute('href')||'#',text:child.textContent,newTab:child.getAttribute('target')==='_blank'}};
+      } else if(tag === 'button'){
+        state.nodes[id] = {id,type:'button',parent:parentId,x,y,props:{text:child.textContent,className:child.className||''}};
+      } else if(tag === 'ul' || tag === 'ol'){
+        const items = Array.from(child.children).filter(li=>li.tagName.toLowerCase()==='li').map(li=>li.textContent);
+        state.nodes[id] = {id,type:'list',parent:parentId,x,y,props:{ordered:tag==='ol', items: items.length?items:['Item']}};
+      } else if(tag === 'table'){
+        const trs = Array.from(child.querySelectorAll('tr'));
+        const cells = trs.map(tr=>Array.from(tr.children).map(td=>td.textContent));
+        const header = trs.length>0 && Array.from(trs[0].children).some(c=>c.tagName.toLowerCase()==='th');
+        state.nodes[id] = {id,type:'table',parent:parentId,x,y,props:{
+          rows: cells.length||1, cols: (cells[0]||[]).length||1, header, cells: cells.length?cells:[['Coluna A']]
+        }};
+      } else if(tag === 'input'){
+        state.nodes[id] = {id,type:'input',parent:parentId,x,y,props:{inputType:child.getAttribute('type')||'text',label:'',placeholder:child.getAttribute('placeholder')||''}};
+      } else if(tag === 'hr'){
+        state.nodes[id] = {id,type:'divider',parent:parentId,x,y,props:{}};
+      } else if(tag === 'label'){
+        // ignora labels soltos (já tratados como texto simples se não vinculados)
+        idCounter--; // não consumir o id
+        delete state.nodes[id];
+      } else {
+        state.nodes[id] = {id,type:'custom',parent:parentId,x,y,props:{html:child.outerHTML}};
+      }
+    });
+  }
+
+  function applyCodeToNodes(htmlStr){
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlStr, 'text/html');
+    const newNodes = { root:{id:'root', type:'root', parent:null, x:0, y:0, props:{}} };
+    const oldNodes = state.nodes;
+    state.nodes = newNodes;
+    const counter = {d:0};
+    const container = doc.body.querySelector('.bh-wrap') || doc.body;
+    try{
+      domToNodes(container, 'root', counter);
+    }catch(e){
+      state.nodes = oldNodes;
+      alert('Não foi possível interpretar esse HTML. Verifique a sintaxe.');
+      return false;
+    }
+    state.selected = null;
+    return true;
+  }
+
+  /* ===================== render: canvas ===================== */
+  const paletteEl = document.getElementById('palette');
+  const canvasEl = document.getElementById('canvas');
+  const wiresEl = document.getElementById('wires');
+  const inspectorEl = document.getElementById('inspector');
+  const codeArea = document.getElementById('codeArea');
+  const previewFrame = document.getElementById('previewFrame');
+
+  function buildPalette(){
+    paletteEl.innerHTML = '';
+    Object.entries(NODE_TYPES).forEach(([type,meta])=>{
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = `<span class="ic" style="background:${CATS[meta.cat].color}22;color:${CATS[meta.cat].color};border:1px solid ${CATS[meta.cat].color}55;">${meta.icon}</span>${meta.label}`;
+      chip.addEventListener('click', ()=>{
+        const cx = canvasWrap.scrollLeft + 260 + Math.random()*80;
+        const cy = canvasWrap.scrollTop + 140 + Math.random()*160;
+        const id = newId();
+        state.nodes[id] = {id, type, parent:'root', x:cx, y:cy, props: defaultProps(type)};
+        state.selected = id;
+        renderAll();
+      });
+      paletteEl.appendChild(chip);
+    });
+  }
+
+  let dragCtx = null; // {id, offX, offY}
+  let wireCtx = null; // {fromId, x, y}
+
+  function nodeCenter(id, edge){
+    const n = state.nodes[id];
+    const w = 180;
+    if(id === 'root') return {x:710+90, y: edge==='bottom'? 30+64 : 30};
+    if(edge === 'top') return {x:n.x+w/2, y:n.y};
+    return {x:n.x+w/2, y:n.y+ (nodeHeightEstimate(n))};
+  }
+  function nodeHeightEstimate(n){ return 58; }
+
+  function renderCanvas(){
+    // limpa cards antigos (mantém svg)
+    Array.from(canvasEl.querySelectorAll('.node-card, .root-node')).forEach(el=>el.remove());
+
+    const root = document.createElement('div');
+    root.className = 'root-node';
+    root.innerHTML = `<div class="name">&lt;body&gt;<small>raiz do site — solte conexões aqui</small></div>
+      <div class="socket" data-socket="root"></div>`;
+    canvasEl.appendChild(root);
+
+    Object.values(state.nodes).forEach(n=>{
+      if(n.id === 'root') return;
+      const meta = NODE_TYPES[n.type];
+      const card = document.createElement('div');
+      card.className = 'node-card' + (state.selected===n.id ? ' selected':'');
+      card.style.left = n.x+'px';
+      card.style.top = n.y+'px';
+      card.dataset.id = n.id;
+      card.innerHTML = `
+        <div class="stripe" style="background:${CATS[meta.cat].color};"></div>
+        <div class="body">
+          <div class="head">
+            <span class="ic" style="background:${CATS[meta.cat].color}22;color:${CATS[meta.cat].color};">${meta.icon}</span>
+            <span class="name">${meta.label}</span>
+            <button class="del" title="Excluir node">✕</button>
+          </div>
+          <div class="preview-text">${nodePreviewText(n)}</div>
+        </div>
+        <div class="plug" data-plug="${n.id}" title="Arraste para conectar a um contêiner pai"></div>
+        ${meta.parentCapable ? `<div class="socket" data-socket="${n.id}" title="Solte aqui para tornar filho deste contêiner"></div>` : ''}
+      `;
+      canvasEl.appendChild(card);
+
+      card.addEventListener('pointerdown', (e)=>{
+        if(e.target.closest('.plug') || e.target.closest('.socket') || e.target.closest('.del')) return;
+        e.preventDefault();
+        const rect = canvasEl.getBoundingClientRect();
+        dragCtx = {id:n.id, offX:(e.clientX-rect.left)-n.x, offY:(e.clientY-rect.top)-n.y};
+        selectNode(n.id);
+      });
+      const delBtn = card.querySelector('.del');
+      let delArmed = false;
+      delBtn.addEventListener('pointerdown', (e)=>{ e.stopPropagation(); e.preventDefault(); delArmed = true; });
+      delBtn.addEventListener('pointerup', (e)=>{
+        e.stopPropagation(); e.preventDefault();
+        if(!delArmed) return;
+        delArmed = false;
+        if(confirm('Excluir este node e tudo que estiver conectado a ele?')){
+          deleteNodeCascade(n.id);
+          renderAll();
+        }
+      });
+      delBtn.addEventListener('pointercancel', ()=>{ delArmed = false; });
+      card.querySelector('.plug').addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        e.preventDefault();
+        wireCtx = {fromId:n.id, x:e.clientX, y:e.clientY};
+      });
+    });
+
+    drawWires();
+  }
+
+  function nodePreviewText(n){
+    switch(n.type){
+      case 'heading': return n.props.text;
+      case 'text': return n.props.text;
+      case 'button': return n.props.text;
+      case 'link': return n.props.text;
+      case 'image': return n.props.src;
+      case 'list': return (n.props.items||[]).join(', ');
+      case 'table': return `${n.props.rows}×${n.props.cols}`;
+      case 'input': return n.props.label || n.props.placeholder;
+      case 'container': return n.props.className ? '.'+n.props.className : '(vazio)';
+      case 'custom': return n.props.html.slice(0,40);
+      default: return '';
+    }
+  }
+
+  function bezier(x1,y1,x2,y2){
+    const dy = Math.max(40, Math.abs(y2-y1)/2);
+    return `M ${x1} ${y1} C ${x1} ${y1+dy}, ${x2} ${y2-dy}, ${x2} ${y2}`;
+  }
+
+  function drawWires(){
+    let svg = `<defs><filter id="glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    Object.values(state.nodes).forEach(n=>{
+      if(n.id === 'root' || !n.parent) return;
+      const parentPos = n.parent === 'root' ? {x:710+90, y:30+64} : nodeCenter(n.parent, 'bottom');
+      const childTop = {x:n.x+90, y:n.y};
+      svg += `<path class="wire" filter="url(#glow)" d="${bezier(parentPos.x,parentPos.y,childTop.x,childTop.y)}"/>`;
+    });
+    if(wireCtx){
+      const from = wireCtx.fromId === 'root' ? {x:710+90,y:30+64} : nodeCenter(wireCtx.fromId,'top');
+      const canvasRect = canvasEl.getBoundingClientRect();
+      const tx = wireCtx.curX!=null ? wireCtx.curX - canvasRect.left : from.x;
+      const ty = wireCtx.curY!=null ? wireCtx.curY - canvasRect.top : from.y;
+      svg += `<path class="wire temp" d="${bezier(from.x,from.y,tx,ty)}"/>`;
+    }
+    wiresEl.innerHTML = svg;
+  }
+
+  window.addEventListener('pointermove', (e)=>{
+    if(dragCtx){
+      const n = state.nodes[dragCtx.id];
+      if(!n) return;
+      const rect = canvasEl.getBoundingClientRect();
+      n.x = Math.max(0, (e.clientX-rect.left) - dragCtx.offX);
+      n.y = Math.max(0, (e.clientY-rect.top) - dragCtx.offY);
+      const card = canvasEl.querySelector(`.node-card[data-id="${n.id}"]`);
+      if(card){ card.style.left = n.x+'px'; card.style.top = n.y+'px'; }
+      drawWires();
+    }
+    if(wireCtx){
+      wireCtx.curX = e.clientX;
+      wireCtx.curY = e.clientY;
+      drawWires();
+      document.querySelectorAll('.socket').forEach(s=>s.classList.remove('hot'));
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const socket = el && el.closest && el.closest('.socket');
+      if(socket) socket.classList.add('hot');
+    }
+  });
+  window.addEventListener('pointerup', (e)=>{
+    if(dragCtx){
+      dragCtx = null;
+      updateAll();
+    }
+    if(wireCtx){
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const socket = el && el.closest && el.closest('.socket');
+      if(socket){
+        const targetId = socket.dataset.socket;
+        const fromId = wireCtx.fromId;
+        if(targetId && targetId !== fromId && !isDescendant(fromId, targetId)){
+          state.nodes[fromId].parent = targetId;
+        }
+      }
+      wireCtx = null;
+      renderAll();
+    }
+  });
+
+  const canvasWrap = document.getElementById('canvasWrap');
+
+  /* ===================== inspector ===================== */
+  function field(labelText, inputHTML){
+    return `<label class="field"><span>${labelText}</span>${inputHTML}</label>`;
+  }
+
+  function renderInspector(){
+    const id = state.selected;
+    if(!id || !state.nodes[id]){
+      inspectorEl.innerHTML = '<p class="empty">Selecione um node no canvas (ou crie um novo pela barra de blocos) para editar suas propriedades aqui.</p>';
+      return;
+    }
+    const n = state.nodes[id];
+    const meta = NODE_TYPES[n.type];
+    let html = `<div class="kicker">${meta.label} · #${id}</div>`;
+
+    const set = (key,val)=>{ n.props[key]=val; updateAll(); };
+
+    switch(n.type){
+      case 'container':
+        html += field('Classe CSS (opcional)', `<input id="f_class" value="${escapeHTML(n.props.className)}" placeholder="ex: card, destaque">`);
+        break;
+      case 'heading':
+        html += field('Nível', `<select id="f_level">${['h1','h2','h3','h4'].map(l=>`<option value="${l}" ${n.props.level===l?'selected':''}>${l.toUpperCase()}</option>`).join('')}</select>`);
+        html += field('Texto', `<input id="f_text" value="${escapeHTML(n.props.text)}">`);
+        break;
+      case 'text':
+        html += field('Texto', `<textarea id="f_text" rows="4">${escapeHTML(n.props.text)}</textarea>`);
+        break;
+      case 'image':
+        html += field('URL da imagem', `<input id="f_src" value="${escapeHTML(n.props.src)}">`);
+        html += field('Texto alternativo (alt)', `<input id="f_alt" value="${escapeHTML(n.props.alt)}">`);
+        html += field('Largura (opcional, px)', `<input id="f_width" value="${escapeHTML(n.props.width)}">`);
+        break;
+      case 'link':
+        html += field('Endereço (href)', `<input id="f_href" value="${escapeHTML(n.props.href)}">`);
+        html += field('Texto do link', `<input id="f_text" value="${escapeHTML(n.props.text)}">`);
+        html += `<div class="checkrow"><input type="checkbox" id="f_newtab" ${n.props.newTab?'checked':''}><span>Abrir em nova aba</span></div>`;
+        break;
+      case 'button':
+        html += field('Texto do botão', `<input id="f_text" value="${escapeHTML(n.props.text)}">`);
+        html += field('Classe CSS (opcional)', `<input id="f_class" value="${escapeHTML(n.props.className)}">`);
+        break;
+      case 'list':
+        html += `<div class="checkrow"><input type="checkbox" id="f_ordered" ${n.props.ordered?'checked':''}><span>Lista numerada</span></div>`;
+        html += field('Itens (um por linha)', `<textarea id="f_items" rows="5">${escapeHTML((n.props.items||[]).join('\\n'))}</textarea>`);
+        break;
+      case 'table': {
+        html += `<div class="row2">${field('Linhas', `<input id="f_rows" type="number" min="1" max="12" value="${n.props.rows}">`)}${field('Colunas', `<input id="f_cols" type="number" min="1" max="8" value="${n.props.cols}">`)}</div>`;
+        html += `<div class="checkrow"><input type="checkbox" id="f_header" ${n.props.header?'checked':''}><span>Primeira linha é cabeçalho</span></div>`;
+        html += `<label class="field"><span>Conteúdo das células</span><div class="table-grid" id="tableGrid" style="grid-template-columns:repeat(${n.props.cols},1fr);"></div></label>`;
+        break;
+      }
+      case 'input':
+        html += field('Rótulo', `<input id="f_label" value="${escapeHTML(n.props.label)}">`);
+        html += field('Tipo', `<select id="f_type">${['text','email','password','number','tel'].map(t=>`<option value="${t}" ${n.props.inputType===t?'selected':''}>${t}</option>`).join('')}</select>`);
+        html += field('Placeholder', `<input id="f_ph" value="${escapeHTML(n.props.placeholder)}">`);
+        break;
+      case 'divider':
+        html += `<p class="empty">Este bloco não tem propriedades — ele apenas insere uma linha divisória (&lt;hr&gt;).</p>`;
+        break;
+      case 'custom':
+        html += field('HTML customizado', `<textarea id="f_html" rows="8" style="font-family:'JetBrains Mono',monospace;font-size:12px;">${escapeHTML(n.props.html)}</textarea>`);
+        break;
+    }
+    inspectorEl.innerHTML = html;
+
+    const bind = (elId, prop, transform)=>{
+      const el = document.getElementById(elId);
+      if(!el) return;
+      el.addEventListener('input', ()=> set(prop, transform ? transform(el) : el.value));
+      el.addEventListener('change', ()=> set(prop, transform ? transform(el) : el.value));
+    };
+    bind('f_class','className'); bind('f_level','level'); bind('f_text','text');
+    bind('f_src','src'); bind('f_alt','alt'); bind('f_width','width');
+    bind('f_href','href'); bind('f_label','label'); bind('f_ph','placeholder');
+    bind('f_html','html'); bind('f_type','inputType');
+    const newtab = document.getElementById('f_newtab');
+    if(newtab) newtab.addEventListener('change', ()=> set('newTab', newtab.checked));
+    const ordered = document.getElementById('f_ordered');
+    if(ordered) ordered.addEventListener('change', ()=> set('ordered', ordered.checked));
+    const items = document.getElementById('f_items');
+    if(items) items.addEventListener('input', ()=> set('items', items.value.split('\\n').filter(x=>x.length)));
+
+    if(n.type === 'table'){
+      const rowsInput = document.getElementById('f_rows');
+      const colsInput = document.getElementById('f_cols');
+      const headerInput = document.getElementById('f_header');
+      const resizeCells = ()=>{
+        const rows = Math.max(1, Math.min(12, parseInt(rowsInput.value)||1));
+        const cols = Math.max(1, Math.min(8, parseInt(colsInput.value)||1));
+        const cells = [];
+        for(let r=0;r<rows;r++){
+          const row = [];
+          for(let c=0;c<cols;c++) row.push((n.props.cells[r] && n.props.cells[r][c]) || '');
+          cells.push(row);
+        }
+        n.props.rows = rows; n.props.cols = cols; n.props.cells = cells;
+        renderTableGrid();
+        updateAll();
+      };
+      rowsInput.addEventListener('change', resizeCells);
+      colsInput.addEventListener('change', resizeCells);
+      headerInput.addEventListener('change', ()=>{ set('header', headerInput.checked); });
+      function renderTableGrid(){
+        const grid = document.getElementById('tableGrid');
+        if(!grid) return;
+        grid.style.gridTemplateColumns = `repeat(${n.props.cols},1fr)`;
+        grid.innerHTML = '';
+        for(let r=0;r<n.props.rows;r++){
+          for(let c=0;c<n.props.cols;c++){
+            const inp = document.createElement('input');
+            inp.value = n.props.cells[r][c] || '';
+            inp.addEventListener('input', ()=>{ n.props.cells[r][c] = inp.value; updateAll(); });
+            grid.appendChild(inp);
+          }
+        }
+      }
+      renderTableGrid();
+    }
+  }
+
+  function selectNode(id){
+    state.selected = id;
+    renderCanvas();
+    renderInspector();
+  }
+
+  /* ===================== code / preview ===================== */
+  function renderCode(){
+    codeArea.value = fullDocument();
+  }
+  function renderPreview(){
+    previewFrame.srcdoc = fullDocument();
+  }
+
+  function updateAll(){
+    renderCanvas();
+    if(state.mode==='html') renderCode();
+    renderPreview();
+  }
+  function renderAll(){
+    renderCanvas();
+    renderInspector();
+    renderCode();
+    renderPreview();
+  }
+
+  /* ===================== modo BeepHTML / HTML puro ===================== */
+  const modeBeepBtn = document.getElementById('modeBeepBtn');
+  const modeHtmlBtn = document.getElementById('modeHtmlBtn');
+  const modeCssBtn = document.getElementById('modeCssBtn');
+  const codeWrap = document.getElementById('codeWrap');
+  const cssWrap = document.getElementById('cssWrap');
+  const cssArea = document.getElementById('cssArea');
+
+  function setMode(mode){
+    state.mode = mode;
+    [modeBeepBtn, modeHtmlBtn, modeCssBtn].forEach(b=>b.classList.remove('active'));
+    paletteEl.style.display = 'none';
+    canvasWrap.style.display = 'none';
+    codeWrap.style.display = 'none';
+    cssWrap.style.display = 'none';
+    if(mode==='beep'){
+      modeBeepBtn.classList.add('active');
+      paletteEl.style.display = 'flex';
+      canvasWrap.style.display = 'block';
+    } else if(mode==='html'){
+      modeHtmlBtn.classList.add('active');
+      codeWrap.style.display = 'flex';
+      renderCode();
+    } else if(mode==='css'){
+      modeCssBtn.classList.add('active');
+      cssWrap.style.display = 'flex';
+      cssArea.value = state.customCSS;
+    }
+  }
+  modeBeepBtn.addEventListener('click', ()=>setMode('beep'));
+  modeHtmlBtn.addEventListener('click', ()=>setMode('html'));
+  modeCssBtn.addEventListener('click', ()=>setMode('css'));
+  cssArea.addEventListener('input', ()=>{
+    state.customCSS = cssArea.value;
+    renderPreview();
+    if(state.mode==='html') renderCode();
+  });
+
+  document.getElementById('applyCodeBtn').addEventListener('click', ()=>{
+    if(applyCodeToNodes(codeArea.value)){
+      renderAll();
+      alert('Código aplicado! Volte ao modo BeepHTML para ver os nodes gerados.');
+    }
+  });
+  document.getElementById('reloadCodeBtn').addEventListener('click', renderCode);
+
+  /* ===================== ações topo ===================== */
+  document.getElementById('copyBtn').addEventListener('click', ()=>{
+    navigator.clipboard.writeText(fullDocument()).then(()=>{
+      const b = document.getElementById('copyBtn');
+      const old = b.innerHTML; b.innerHTML = '<span class="label">Copiado!</span> ✅';
+      setTimeout(()=>b.innerHTML=old, 1400);
+    });
+  });
+  document.getElementById('downloadBtn').addEventListener('click', ()=>{
+    const blob = new Blob([fullDocument()], {type:'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'meu-site.html';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  /* ===================== preview toolbar ===================== */
+  const pvButtons = {375:document.getElementById('pvPhone'),768:document.getElementById('pvTablet'),'100%':document.getElementById('pvDesktop')};
+  Object.entries(pvButtons).forEach(([w,btn])=>{
+    btn.addEventListener('click', ()=>{
+      Object.values(pvButtons).forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      previewFrame.style.width = (w==='100%') ? '100%' : w+'px';
+    });
+  });
+  previewFrame.style.width = '100%';
+
+  /* ===================== tabs mobile ===================== */
+  document.querySelectorAll('.tabbar-mobile button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tabbar-mobile button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.pane').forEach(p=>p.classList.remove('mobile-active'));
+      document.querySelector(`.pane[data-pane="${btn.dataset.tab}"]`).classList.add('mobile-active');
+    });
+  });
+
+  /* ===================== conteúdo inicial de exemplo ===================== */
+  function seed(){
+    const a = newId(); state.nodes[a] = {id:a,type:'heading',parent:'root',x:640,y:150,props:{level:'h1',text:'Bem-vindo ao meu site'}};
+    const b = newId(); state.nodes[b] = {id:b,type:'text',parent:'root',x:640,y:250,props:{text:'Este site foi criado visualmente com o BeepHTML — conecte blocos para montar sua página.'}};
+    const c = newId(); state.nodes[c] = {id:c,type:'button',parent:'root',x:640,y:350,props:{text:'Começar agora',className:''}};
+  }
+  seed();
+
+  buildPalette();
+  renderAll();
+
+})();
+</script>
+</body>
+</html>
